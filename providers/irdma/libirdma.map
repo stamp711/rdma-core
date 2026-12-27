@@ -2,5 +2,7 @@ IRDMA_1.0 {
 	global:
 		irdmadv_query_device;
 		irdmadv_export_db_dmabuf_fd;
+		irdmadv_query_cq;
+		irdmadv_query_qp;
 	local: *;
 };

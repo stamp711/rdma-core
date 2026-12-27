@@ -39,3 +39,59 @@ int irdmadv_export_db_dmabuf_fd(struct ibv_context *context)
 
 	return ibv_cmd_export_dmabuf_fd(context, iwvctx->db_mmap_key);
 }
+
+int irdmadv_query_cq(struct ibv_cq *cq, struct irdmadv_cq_attr *attr,
+		     size_t attr_size)
+{
+	struct irdma_ucq *iwucq;
+
+	if (!is_irdma_dev(cq->context->device))
+		return EOPNOTSUPP;
+
+	iwucq = container_of(cq, struct irdma_ucq, verbs_cq.cq);
+
+	if (attr_size < offsetofend(typeof(*attr), cq_id))
+		return EINVAL;
+
+	memset(attr, 0, attr_size);
+	attr->buf = iwucq->cq.cq_base;
+	attr->shadow_area = (__force uint64_t *)iwucq->cq.shadow_area;
+	attr->arm_db = iwucq->cq.cqe_alloc_db;
+	attr->entry_size = iwucq->cq.avoid_mem_cflct ?
+				   sizeof(struct irdma_extended_cqe) :
+				   sizeof(struct irdma_cqe);
+	attr->num_entries = iwucq->cq.cq_ring.size;
+	attr->cq_id = iwucq->cq.cq_id;
+
+	return 0;
+}
+
+int irdmadv_query_qp(struct ibv_qp *qp, struct irdmadv_qp_attr *attr,
+		     size_t attr_size)
+{
+	struct irdma_uqp *iwuqp;
+
+	if (!is_irdma_dev(qp->context->device))
+		return EOPNOTSUPP;
+
+	iwuqp = container_of(qp, struct irdma_uqp, verbs_qp.qp);
+
+	if (attr_size < offsetofend(typeof(*attr), rq_num_entries))
+		return EINVAL;
+
+	memset(attr, 0, attr_size);
+	attr->sq_buf = iwuqp->qp.sq_base;
+	attr->shadow_area = (__force uint64_t *)iwuqp->qp.shadow_area;
+	attr->sq_db = iwuqp->qp.wqe_alloc_db;
+	attr->sq_quantum_size = IRDMA_QP_WQE_MIN_SIZE;
+	attr->sq_num_quanta = iwuqp->qp.sq_ring.size;
+	attr->sq_head = IRDMA_RING_CURRENT_HEAD(iwuqp->qp.sq_ring);
+	if (!iwuqp->qp.srq_uk) {
+		attr->rq_buf = iwuqp->qp.rq_base;
+		attr->rq_entry_size = iwuqp->qp.rq_wqe_size_multiplier *
+				      IRDMA_QP_WQE_MIN_SIZE;
+		attr->rq_num_entries = iwuqp->qp.rq_ring.size;
+	}
+
+	return 0;
+}
