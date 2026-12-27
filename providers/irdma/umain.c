@@ -208,6 +208,7 @@ static struct verbs_context *irdma_ualloc_context(struct ibv_device *ibdev,
 		mmap_key = resp.db_mmap_key;
 	}
 
+	iwvctx->db_mmap_key = mmap_key;
 	iwvctx->db = irdma_mmap(cmd_fd, mmap_key);
 	if (iwvctx->db == MAP_FAILED)
 		goto err_free;
@@ -257,5 +258,12 @@ static const struct verbs_device_ops irdma_udev_ops = {
 	.name = "irdma",
 	.uninit_device = irdma_uninit_device,
 };
+
+bool is_irdma_dev(struct ibv_device *device)
+{
+	struct verbs_device *verbs_device = verbs_get_device(device);
+
+	return verbs_device->ops == &irdma_udev_ops;
+}
 
 PROVIDER_DRIVER(irdma, irdma_udev_ops);

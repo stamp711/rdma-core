@@ -53,6 +53,7 @@ struct irdma_uvcontext {
 	struct irdma_upd *iwupd;
 	struct irdma_uk_attrs uk_attrs;
 	void *db;
+	uint64_t db_mmap_key;
 	int abi_ver;
 	bool legacy_mode:1;
 	bool use_raw_attrs:1;
@@ -178,4 +179,5 @@ void irdma_async_event(struct ibv_context *context,
 void irdma_set_hw_attrs(struct irdma_hw_attrs *attrs);
 void *irdma_mmap(int fd, off_t offset);
 void irdma_munmap(void *map);
+bool is_irdma_dev(struct ibv_device *device);
 #endif /* IRDMA_UMAIN_H */
