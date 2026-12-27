@@ -1,5 +1,6 @@
 IRDMA_1.0 {
 	global:
+		irdmadv_query_device;
 		irdmadv_export_db_dmabuf_fd;
 	local: *;
 };
