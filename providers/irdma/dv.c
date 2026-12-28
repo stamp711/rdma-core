@@ -125,3 +125,30 @@ int irdmadv_get_cq_buf_attr(struct ibv_context *context,
 
 	return 0;
 }
+
+int irdmadv_get_qp_buf_attr(struct ibv_context *context,
+			    const struct ibv_qp_init_attr *ibv_attr,
+			    struct irdmadv_qp_buf_attr *buf_attr,
+			    size_t buf_attr_size)
+{
+	struct irdma_uvcontext *iwvctx;
+	size_t buf_size;
+	int ret;
+
+	if (!is_irdma_dev(context->device))
+		return EOPNOTSUPP;
+
+	if (buf_attr_size < offsetofend(typeof(*buf_attr), align))
+		return EINVAL;
+
+	iwvctx = container_of(context, struct irdma_uvcontext, ibv_ctx.context);
+	ret = irdma_get_qp_umem_size(iwvctx, ibv_attr, &buf_size);
+	if (ret)
+		return ret;
+
+	memset(buf_attr, 0, buf_attr_size);
+	buf_attr->buf_size = buf_size;
+	buf_attr->align = sysconf(_SC_PAGESIZE);
+
+	return 0;
+}

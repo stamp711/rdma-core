@@ -152,6 +152,9 @@ int irdma_udestroy_cq(struct ibv_cq *cq);
 int irdma_upoll_cq(struct ibv_cq *cq, int entries, struct ibv_wc *entry);
 int irdma_uarm_cq(struct ibv_cq *cq, int solicited);
 void irdma_cq_event(struct ibv_cq *cq);
+int irdma_get_qp_umem_size(struct irdma_uvcontext *iwvctx,
+			   const struct ibv_qp_init_attr *ibv_attr,
+			   size_t *buf_size);
 struct ibv_qp *irdma_ucreate_qp(struct ibv_pd *pd,
 				struct ibv_qp_init_attr *attr);
 int irdma_uquery_qp(struct ibv_qp *qp, struct ibv_qp_attr *attr, int attr_mask,

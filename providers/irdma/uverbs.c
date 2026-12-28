@@ -1609,6 +1609,29 @@ static int irdma_init_qp_info(struct irdma_uvcontext *iwvctx,
 	return 0;
 }
 
+int irdma_get_qp_umem_size(struct irdma_uvcontext *iwvctx,
+			   const struct ibv_qp_init_attr *ibv_attr,
+			   size_t *buf_size)
+{
+	struct irdma_qp_uk_init_info info = {};
+	struct ibv_qp_init_attr attr = *ibv_attr;
+	size_t sqsize, rqsize;
+	int ret;
+
+	ret = irdma_init_qp_info(iwvctx, &attr, &info);
+	if (ret)
+		return ret;
+
+	sqsize = roundup(info.sq_depth * IRDMA_QP_WQE_MIN_SIZE,
+			 IRDMA_HW_PAGE_SIZE);
+	rqsize = roundup(info.rq_depth * IRDMA_QP_WQE_MIN_SIZE,
+			 IRDMA_HW_PAGE_SIZE);
+	/* Match the kernel's length check. */
+	*buf_size = sqsize + rqsize + IRDMA_HW_PAGE_SIZE;
+
+	return 0;
+}
+
 /**
  * irdma_ucreate_qp - create qp on user app
  * @pd: pd for the qp
