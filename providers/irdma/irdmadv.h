@@ -56,6 +56,51 @@ struct irdmadv_qp_attr {
 int irdmadv_query_qp(struct ibv_qp *qp, struct irdmadv_qp_attr *attr,
 		     size_t attr_size);
 
+struct irdmadv_cq_buf_attr {
+	uint64_t comp_mask;
+	uint64_t buf_size;
+	uint64_t shadow_buf_size;
+	uint64_t align;
+};
+
+int irdmadv_get_cq_buf_attr(struct ibv_context *context,
+			    const struct ibv_cq_init_attr_ex *ibv_attr,
+			    struct irdmadv_cq_buf_attr *buf_attr,
+			    size_t buf_attr_size);
+
+struct irdmadv_qp_buf_attr {
+	uint64_t comp_mask;
+	uint64_t buf_size;
+	uint64_t align;
+};
+
+int irdmadv_get_qp_buf_attr(struct ibv_context *context,
+			    const struct ibv_qp_init_attr *ibv_attr,
+			    struct irdmadv_qp_buf_attr *buf_attr,
+			    size_t buf_attr_size);
+
+struct irdmadv_cq_init_attr {
+	uint64_t comp_mask;
+	struct ibv_buf *buf;
+	struct ibv_buf *shadow_buf;
+	uint64_t buf_offset;
+	uint64_t shadow_buf_offset;
+};
+
+struct ibv_cq_ex *irdmadv_create_cq(
+	struct ibv_context *context, const struct ibv_cq_init_attr_ex *ibv_attr,
+	const struct irdmadv_cq_init_attr *irdma_attr, size_t irdma_attr_size);
+
+struct irdmadv_qp_init_attr {
+	uint64_t comp_mask;
+	struct ibv_buf *buf;
+	uint64_t buf_offset;
+};
+
+struct ibv_qp *irdmadv_create_qp(struct ibv_pd *pd,
+				 struct ibv_qp_init_attr *ibv_attr,
+				 const struct irdmadv_qp_init_attr *irdma_attr,
+				 size_t irdma_attr_size);
 
 #ifdef __cplusplus
 }
