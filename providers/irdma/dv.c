@@ -3,6 +3,7 @@
 #include <config.h>
 #include <errno.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "umain.h"
 #include "irdmadv.h"
@@ -92,6 +93,35 @@ int irdmadv_query_qp(struct ibv_qp *qp, struct irdmadv_qp_attr *attr,
 				      IRDMA_QP_WQE_MIN_SIZE;
 		attr->rq_num_entries = iwuqp->qp.rq_ring.size;
 	}
+
+	return 0;
+}
+
+int irdmadv_get_cq_buf_attr(struct ibv_context *context,
+			    const struct ibv_cq_init_attr_ex *ibv_attr,
+			    struct irdmadv_cq_buf_attr *buf_attr,
+			    size_t buf_attr_size)
+{
+	struct irdma_uvcontext *iwvctx;
+	size_t buf_size, shadow_buf_size;
+	int ret;
+
+	if (!is_irdma_dev(context->device))
+		return EOPNOTSUPP;
+
+	if (buf_attr_size < offsetofend(typeof(*buf_attr), align))
+		return EINVAL;
+
+	iwvctx = container_of(context, struct irdma_uvcontext, ibv_ctx.context);
+	ret = irdma_get_cq_umem_sizes(iwvctx, ibv_attr, &buf_size,
+				      &shadow_buf_size);
+	if (ret)
+		return ret;
+
+	memset(buf_attr, 0, buf_attr_size);
+	buf_attr->buf_size = buf_size;
+	buf_attr->shadow_buf_size = shadow_buf_size;
+	buf_attr->align = sysconf(_SC_PAGESIZE);
 
 	return 0;
 }

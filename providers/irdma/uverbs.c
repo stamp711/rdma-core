@@ -516,6 +516,45 @@ static inline size_t get_cq_total_bytes(__u32 cq_size, bool cqe_64byte_ena)
 		return roundup(cq_size * sizeof(struct irdma_cqe), IRDMA_HW_PAGE_SIZE);
 }
 
+int irdma_get_cq_umem_sizes(const struct irdma_uvcontext *iwvctx,
+			    const struct ibv_cq_init_attr_ex *attr,
+			    size_t *buf_size, size_t *shadow_buf_size)
+{
+	const struct irdma_uk_attrs *uk_attrs = &iwvctx->uk_attrs;
+	bool cqe_64byte_ena;
+	__u32 cq_size;
+
+	if (!check_comp_mask(attr->comp_mask,
+			     IBV_CQ_INIT_ATTR_MASK_FLAGS |
+				     IBV_CQ_INIT_ATTR_MASK_PD) ||
+	    !check_comp_mask(attr->wc_flags, IBV_CREATE_CQ_SUP_WC_FLAGS))
+		return EOPNOTSUPP;
+
+	if (attr->comp_mask & IBV_CQ_INIT_ATTR_MASK_FLAGS &&
+	    !check_comp_mask(attr->flags,
+			     IBV_CREATE_CQ_ATTR_SINGLE_THREADED |
+				     IBV_CREATE_CQ_ATTR_IGNORE_OVERRUN))
+		return EOPNOTSUPP;
+
+	if (attr->cqe < IRDMA_MIN_CQ_SIZE ||
+	    attr->cqe > uk_attrs->max_hw_cq_size - 1)
+		return EINVAL;
+
+	cqe_64byte_ena = uk_attrs->feature_flags & IRDMA_FEATURE_64_BYTE_CQE;
+	cq_size = get_cq_size(attr->cqe, uk_attrs->hw_rev, cqe_64byte_ena);
+	*buf_size = get_cq_total_bytes(cq_size, cqe_64byte_ena);
+
+	if (uk_attrs->feature_flags & IRDMA_FEATURE_CQ_RESIZE) {
+		*shadow_buf_size = IRDMA_DB_SHADOW_AREA_SIZE;
+	} else {
+		/* Match the kernel's length check. */
+		*buf_size += IRDMA_HW_PAGE_SIZE;
+		*shadow_buf_size = 0;
+	}
+
+	return 0;
+}
+
 /**
  * ucreate_cq - irdma util function to create a CQ
  * @context: ibv context

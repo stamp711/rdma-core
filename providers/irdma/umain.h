@@ -137,6 +137,9 @@ struct ibv_mw *irdma_ualloc_mw(struct ibv_pd *pd, enum ibv_mw_type type);
 int irdma_ubind_mw(struct ibv_qp *qp, struct ibv_mw *mw,
 		   struct ibv_mw_bind *mw_bind);
 int irdma_udealloc_mw(struct ibv_mw *mw);
+int irdma_get_cq_umem_sizes(const struct irdma_uvcontext *iwvctx,
+			    const struct ibv_cq_init_attr_ex *attr,
+			    size_t *buf_size, size_t *shadow_buf_size);
 struct ibv_cq *irdma_ucreate_cq(struct ibv_context *context, int cqe,
 				struct ibv_comp_channel *channel,
 				int comp_vector);

@@ -4,5 +4,6 @@ IRDMA_1.0 {
 		irdmadv_export_db_dmabuf_fd;
 		irdmadv_query_cq;
 		irdmadv_query_qp;
+		irdmadv_get_cq_buf_attr;
 	local: *;
 };
