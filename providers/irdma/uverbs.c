@@ -1549,28 +1549,15 @@ err_dereg_mr:
 	return ret;
 }
 
-/**
- * irdma_ucreate_qp - create qp on user app
- * @pd: pd for the qp
- * @attr: attributes of the qp to be created (sizes, sge, cq)
- */
-struct ibv_qp *irdma_ucreate_qp(struct ibv_pd *pd,
-				struct ibv_qp_init_attr *attr)
+static int irdma_init_qp_info(struct irdma_uvcontext *iwvctx,
+			      struct ibv_qp_init_attr *attr,
+			      struct irdma_qp_uk_init_info *info)
 {
-	struct irdma_qp_uk_init_info info = {};
-	struct irdma_uk_attrs *uk_attrs;
-	struct irdma_uvcontext *iwvctx;
-	struct irdma_uqp *iwuqp;
+	struct irdma_uk_attrs *uk_attrs = &iwvctx->uk_attrs;
 	int status;
 
-	if (attr->qp_type != IBV_QPT_RC && attr->qp_type != IBV_QPT_UD) {
-		errno = EOPNOTSUPP;
-		return NULL;
-	}
-
-	iwvctx = container_of(pd->context, struct irdma_uvcontext,
-			      ibv_ctx.context);
-	uk_attrs = &iwvctx->uk_attrs;
+	if (attr->qp_type != IBV_QPT_RC && attr->qp_type != IBV_QPT_UD)
+		return EOPNOTSUPP;
 
 	if (attr->srq) {
 		struct irdma_usrq *iwusrq;
@@ -1580,39 +1567,65 @@ struct ibv_qp *irdma_ucreate_qp(struct ibv_pd *pd,
 		iwusrq = container_of(vsrq, struct irdma_usrq, v_srq);
 		attr->cap.max_recv_sge = uk_attrs->max_hw_wq_frags;
 		attr->cap.max_recv_wr = 1;
-		info.srq_uk = &iwusrq->srq;
+		info->srq_uk = &iwusrq->srq;
 	}
 
 	if (attr->cap.max_send_sge > uk_attrs->max_hw_wq_frags ||
 	    attr->cap.max_recv_sge > uk_attrs->max_hw_wq_frags ||
 	    attr->cap.max_send_wr > uk_attrs->max_hw_wq_quanta ||
 	    attr->cap.max_recv_wr > uk_attrs->max_hw_rq_quanta ||
-	    attr->cap.max_inline_data > uk_attrs->max_hw_inline) {
-		errno = EINVAL;
-		return NULL;
-	}
+	    attr->cap.max_inline_data > uk_attrs->max_hw_inline)
+		return EINVAL;
 
-	info.uk_attrs = uk_attrs;
-	info.sq_size = attr->cap.max_send_wr;
-	info.rq_size = attr->cap.max_recv_wr;
-	info.max_sq_frag_cnt = attr->cap.max_send_sge;
-	info.max_rq_frag_cnt = attr->cap.max_recv_sge;
-	info.max_inline_data = attr->cap.max_inline_data;
-	info.abi_ver = iwvctx->abi_ver;
+	info->uk_attrs = uk_attrs;
+	info->sq_size = attr->cap.max_send_wr;
+	info->rq_size = attr->cap.max_recv_wr;
+	info->max_sq_frag_cnt = attr->cap.max_send_sge;
+	info->max_rq_frag_cnt = attr->cap.max_recv_sge;
+	info->max_inline_data = attr->cap.max_inline_data;
+	info->abi_ver = iwvctx->abi_ver;
+	info->wqe_alloc_db = (__u32 *)iwvctx->db;
+	info->legacy_mode = iwvctx->legacy_mode;
 	if (uk_attrs->hw_rev >= IRDMA_GEN_3) {
 		if (attr->qp_type == IBV_QPT_UD)
-			info.type = IRDMA_QP_TYPE_ROCE_UD;
+			info->type = IRDMA_QP_TYPE_ROCE_UD;
 		else
-			info.type = IRDMA_QP_TYPE_ROCE_RC;
+			info->type = IRDMA_QP_TYPE_ROCE_RC;
 	}
 
-	status = irdma_uk_calc_depth_shift_sq(&info, &info.sq_depth, &info.sq_shift);
-	if (status) {
-		errno = status;
-		return NULL;
-	}
+	status = irdma_uk_calc_depth_shift_sq(info, &info->sq_depth,
+					      &info->sq_shift);
+	if (status)
+		return status;
 
-	status = irdma_uk_calc_depth_shift_rq(&info, &info.rq_depth, &info.rq_shift);
+	status = irdma_uk_calc_depth_shift_rq(info, &info->rq_depth,
+					      &info->rq_shift);
+	if (status)
+		return status;
+
+	info->sq_size = info->sq_depth >> info->sq_shift;
+	info->rq_size = info->rq_depth >> info->rq_shift;
+
+	return 0;
+}
+
+/**
+ * irdma_ucreate_qp - create qp on user app
+ * @pd: pd for the qp
+ * @attr: attributes of the qp to be created (sizes, sge, cq)
+ */
+struct ibv_qp *irdma_ucreate_qp(struct ibv_pd *pd,
+				struct ibv_qp_init_attr *attr)
+{
+	struct irdma_qp_uk_init_info info = {};
+	struct irdma_uvcontext *iwvctx;
+	struct irdma_uqp *iwuqp;
+	int status;
+
+	iwvctx = container_of(pd->context, struct irdma_uvcontext,
+			      ibv_ctx.context);
+
+	status = irdma_init_qp_info(iwvctx, attr, &info);
 	if (status) {
 		errno = status;
 		return NULL;
@@ -1627,8 +1640,6 @@ struct ibv_qp *irdma_ucreate_qp(struct ibv_pd *pd,
 	if (pthread_spin_init(&iwuqp->lock, PTHREAD_PROCESS_PRIVATE))
 		goto err_free_qp;
 
-	info.sq_size = info.sq_depth >> info.sq_shift;
-	info.rq_size = info.rq_depth >> info.rq_shift;
 	/**
 	 * Maintain backward compatibility with older ABI which pass sq
 	 * and rq depth (in quanta) in cap.max_send_wr a cap.max_recv_wr
@@ -1638,8 +1649,6 @@ struct ibv_qp *irdma_ucreate_qp(struct ibv_pd *pd,
 		attr->cap.max_recv_wr = info.rq_size;
 	}
 
-	info.wqe_alloc_db = (__u32 *)iwvctx->db;
-	info.legacy_mode = iwvctx->legacy_mode;
 	info.sq_wrtrk_array = calloc(info.sq_depth, sizeof(*info.sq_wrtrk_array));
 	if (!info.sq_wrtrk_array)
 		goto err_destroy_lock;
